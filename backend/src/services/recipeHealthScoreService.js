@@ -6,12 +6,11 @@
 
 import OpenAI from 'openai'
 import { getRecipeById } from './recipeService.js'
-import { buildOpenAiChatTemperature } from '../utils/openaiChatParams.js'
+import { reasoningEffortFromEnv, resolveOpenAiChatParams } from '../utils/openaiChatParams.js'
 import { elapsedMsSince, openaiCallStart } from '../utils/openaiDuration.js'
 import { normalizeOpenAiUsage } from '../utils/openaiUsage.js'
 
 const DEFAULT_MODEL = process.env.OPENAI_HEALTH_SCORE_MODEL || 'gpt-4o-mini'
-const TEMPERATURE = Math.min(0.3, Math.max(0, Number(process.env.OPENAI_HEALTH_SCORE_TEMPERATURE) || 0.2))
 
 /** Observatory bump: PROMPT_REGISTRY.health_score when this prompt changes. */
 const HEALTH_SCORE_PROMPT = `You estimate a simple health score for a recipe.
@@ -77,7 +76,7 @@ const HEALTH_SCORE_JSON_SCHEMA = {
 export class HealthScoreEstimateError extends Error {
   /**
    * @param {string} message
-   * @param {{ model?: string|null, tokenUsage?: object|null, durationMs?: number|null }} [meta]
+   * @param {{ model?: string|null, tokenUsage?: object|null, durationMs?: number|null, requestConfig?: object|null }} [meta]
    */
   constructor(message, meta = {}) {
     super(message)
@@ -85,6 +84,7 @@ export class HealthScoreEstimateError extends Error {
     this.model = meta.model ?? null
     this.tokenUsage = meta.tokenUsage ?? null
     this.durationMs = meta.durationMs ?? null
+    this.requestConfig = meta.requestConfig ?? null
   }
 }
 
@@ -178,12 +178,15 @@ export async function estimateRecipeHealthScore(recipe) {
   const payload = buildHealthScorePayload(recipe)
   const client = new OpenAI({ apiKey })
   const model = process.env.OPENAI_HEALTH_SCORE_MODEL || DEFAULT_MODEL
+  const chat = resolveOpenAiChatParams(model, {
+    reasoningEffort: reasoningEffortFromEnv('OPENAI_HEALTH_SCORE_REASONING_EFFORT'),
+  })
   const started = openaiCallStart()
 
   try {
     const response = await client.chat.completions.create({
       model,
-      ...buildOpenAiChatTemperature(model, TEMPERATURE),
+      ...chat.params,
       messages: [
         { role: 'system', content: HEALTH_SCORE_PROMPT },
         {
@@ -208,7 +211,12 @@ export async function estimateRecipeHealthScore(recipe) {
 
     if (!content) {
       console.warn('[health-score] Empty OpenAI response')
-      throw new HealthScoreEstimateError('No content returned from model', { model, tokenUsage, durationMs })
+      throw new HealthScoreEstimateError('No content returned from model', {
+        model,
+        tokenUsage,
+        durationMs,
+        requestConfig: chat.requestConfig,
+      })
     }
 
     let parsed
@@ -216,13 +224,23 @@ export async function estimateRecipeHealthScore(recipe) {
       parsed = JSON.parse(content)
     } catch (e) {
       console.warn('[health-score] JSON parse failed:', e)
-      throw new HealthScoreEstimateError('Invalid JSON from model', { model, tokenUsage, durationMs })
+      throw new HealthScoreEstimateError('Invalid JSON from model', {
+        model,
+        tokenUsage,
+        durationMs,
+        requestConfig: chat.requestConfig,
+      })
     }
 
     const sanitized = sanitizeHealthScoreResult(parsed)
     if (!sanitized) {
       console.warn('[health-score] Sanitization failed for:', parsed)
-      throw new HealthScoreEstimateError('Could not normalize model output', { model, tokenUsage, durationMs })
+      throw new HealthScoreEstimateError('Could not normalize model output', {
+        model,
+        tokenUsage,
+        durationMs,
+        requestConfig: chat.requestConfig,
+      })
     }
 
     return {
@@ -231,13 +249,14 @@ export async function estimateRecipeHealthScore(recipe) {
       tokenUsage,
       requestPayload: payload,
       durationMs,
+      requestConfig: chat.requestConfig,
     }
   } catch (e) {
     if (e instanceof HealthScoreEstimateError) throw e
     const durationMs = elapsedMsSince(started)
     console.error('[health-score] OpenAI error:', e)
     const msg = e instanceof Error ? e.message : 'Health score request failed'
-    throw new HealthScoreEstimateError(msg, { model, durationMs })
+    throw new HealthScoreEstimateError(msg, { model, durationMs, requestConfig: chat.requestConfig })
   }
 }
 

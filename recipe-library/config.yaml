@@ -1,7 +1,7 @@
 name: "Recipe Library"
 slug: "recipe-library"
 description: "Personal recipe tracker frontend and backend"
-version: "1.15.1"
+version: "1.16.0"
 repository: "https://github.com/NikolausStoll/recipe-library"
 arch:
   - amd64
@@ -36,22 +36,24 @@ options:
   recipe_url_max_bytes: 2000000
   recipe_url_user_agent: "RecipeLibrary/1.0"
   openai_api_key: ""
-  openai_extract_model: "gpt-5.6-luna"
-  openai_text_extract_model: "gpt-5.6-luna"
+  openai_extract_model: "gpt-6-luna"
+  openai_extract_reasoning_effort: "high"
+  openai_text_extract_model: "gpt-6-luna"
+  openai_text_extract_reasoning_effort: "medium"
   openai_extract_detail: "high"
-  openai_normalize_model_primary: "gpt-5.6-luna"
-  openai_normalize_temperature: 0.2
-  openai_nutrition_model: "gpt-5.6-luna"
-  openai_nutrition_model_temperature: 0.2
-  openai_health_score_model: "gpt-5.6-luna"
-  openai_health_score_temperature: 0.2
-  openai_time_estimate_model: "gpt-5.6-luna"
-  openai_time_estimate_temperature: 0.2
-  openai_recipe_tag_model: "gpt-4o-mini"
-  openai_recipe_tag_temperature: 0.2
+  openai_normalize_model_primary: "gpt-6-luna"
+  openai_normalize_reasoning_effort: "medium"
+  openai_nutrition_model: "gpt-6-luna"
+  openai_nutrition_reasoning_effort: "low"
+  openai_health_score_model: "gpt-6-luna"
+  openai_health_score_reasoning_effort: "low"
+  openai_time_estimate_model: "gpt-6-luna"
+  openai_time_estimate_reasoning_effort: "low"
+  openai_recipe_tag_model: "gpt-6-luna"
+  openai_recipe_tag_reasoning_effort: "low"
   ai_cup_conversion_enabled: true
-  ai_cup_conversion_model: "gpt-5.6-luna"
-  ai_cup_conversion_temperature: 0.1
+  ai_cup_conversion_model: "gpt-6-luna"
+  ai_cup_conversion_reasoning_effort: "low"
   ai_observatory_url: ""
   ai_observatory_api_key: ""
 
@@ -70,20 +72,22 @@ schema:
   recipe_url_user_agent: str
   openai_api_key: password
   openai_extract_model: str
+  openai_extract_reasoning_effort: list(none|minimal|low|medium|high|xhigh)
   openai_text_extract_model: str
+  openai_text_extract_reasoning_effort: list(none|minimal|low|medium|high|xhigh)
   openai_extract_detail: list(low|high|auto)
   openai_normalize_model_primary: str
-  openai_normalize_temperature: float(0,1)
+  openai_normalize_reasoning_effort: list(none|minimal|low|medium|high|xhigh)
   openai_nutrition_model: str
-  openai_nutrition_model_temperature: float(0,1)
+  openai_nutrition_reasoning_effort: list(none|minimal|low|medium|high|xhigh)
   openai_health_score_model: str
-  openai_health_score_temperature: float(0,1)
+  openai_health_score_reasoning_effort: list(none|minimal|low|medium|high|xhigh)
   openai_time_estimate_model: str
-  openai_time_estimate_temperature: float(0,1)
+  openai_time_estimate_reasoning_effort: list(none|minimal|low|medium|high|xhigh)
   openai_recipe_tag_model: str
-  openai_recipe_tag_temperature: float(0,1)
+  openai_recipe_tag_reasoning_effort: list(none|minimal|low|medium|high|xhigh)
   ai_cup_conversion_enabled: bool
   ai_cup_conversion_model: str
-  ai_cup_conversion_temperature: float(0,1)
+  ai_cup_conversion_reasoning_effort: list(none|minimal|low|medium|high|xhigh)
   ai_observatory_url: str
   ai_observatory_api_key: password

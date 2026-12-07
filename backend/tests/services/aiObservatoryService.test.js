@@ -112,6 +112,22 @@ describe('aiObservatoryService', () => {
     assert.deepEqual(event.metadata, { recipeId: 42 })
   })
 
+  it('buildObservatoryEvent includes requestConfig when provided', async () => {
+    process.env.NODE_ENV = 'test'
+    const { buildObservatoryEvent } = await import('../../src/services/aiObservatoryService.js')
+    const event = buildObservatoryEvent({
+      recipeId: 42,
+      usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+      responseJson: { ok: true },
+      meta: {
+        model: 'gpt-5.6-luna',
+        usage_kind: 'recipe_image_extract',
+        requestConfig: { reasoningEffort: 'medium' },
+      },
+    })
+    assert.deepEqual(event.requestConfig, { reasoningEffort: 'medium' })
+  })
+
   it('buildObservatoryEvent includes subjectId and subjectLabel when provided', async () => {
     process.env.NODE_ENV = 'test'
     const { buildObservatoryEvent } = await import('../../src/services/aiObservatoryService.js')

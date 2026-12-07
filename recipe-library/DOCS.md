@@ -40,24 +40,30 @@ Used by `POST /api/recipes/extract-from-url` / `POST /api/recipes/import-from-ur
 | Add-on option | Environment variable | Default | Description |
 | ------------- | -------------------- | ------- | ----------- |
 | `openai_api_key` | `OPENAI_API_KEY` | *(empty)* | **Required** for every AI-powered feature (vision, URL normalize, nutrition, health, time, tags). Leave empty only if you use the app entirely manually. |
-| `openai_extract_model` | `OPENAI_EXTRACT_MODEL` | `gpt-4.1-mini` | Model for `POST /api/recipes/:id/extract-from-images`. |
-| `openai_text_extract_model` | `OPENAI_TEXT_EXTRACT_MODEL` | `gpt-5.6-luna` | Model for pasted-text recipe extraction. |
+| `openai_extract_model` | `OPENAI_EXTRACT_MODEL` | `gpt-6-luna` | Model for `POST /api/recipes/:id/extract-from-images`. |
+| `openai_extract_reasoning_effort` | `OPENAI_EXTRACT_REASONING_EFFORT` | `high` | Reasoning effort for vision extract (`none`\|`minimal`\|`low`\|`medium`\|`high`\|`xhigh`). Sent only for GPT-5+/GPT-6+/o-series. OpenAI default when omitted is `medium`. Not every model accepts every value (e.g. `none`). |
+| `openai_text_extract_model` | `OPENAI_TEXT_EXTRACT_MODEL` | `gpt-6-luna` | Model for pasted-text recipe extraction. |
+| `openai_text_extract_reasoning_effort` | `OPENAI_TEXT_EXTRACT_REASONING_EFFORT` | `medium` | Reasoning effort for pasted-text extract. Same values as above. |
 | `openai_extract_detail` | `OPENAI_EXTRACT_DETAIL` | `high` | Vision detail level (`low`|`high`|`auto`). |
 
 ## OpenAI — normalization & helper APIs
 
 | Add-on option | Environment variable | Default | Description |
 | ------------- | -------------------- | ------- | ----------- |
-| `openai_normalize_model_primary` | `OPENAI_NORMALIZE_MODEL_PRIMARY` | `gpt-4o-mini` | Model for `.normalizeRecipeWithLLM`. |
-| `openai_normalize_temperature` | `OPENAI_NORMALIZE_TEMPERATURE` | `0.2` | Temperature for models that support it (0–0.3 recommended); omitted automatically for GPT-5 and o-series reasoning models. |
-| `openai_nutrition_model` | `OPENAI_NUTRITION_MODEL` | `gpt-4o-mini` | Nutrition estimation model. |
-| `openai_nutrition_model_temperature` | `OPENAI_NUTRITION_MODEL_TEMPERATURE` | `0.2` | Temperature for models that support it (clamped 0–0.3); omitted automatically for GPT-5 and o-series reasoning models. |
-| `openai_health_score_model` | `OPENAI_HEALTH_SCORE_MODEL` | `gpt-4o-mini` | Health score estimation model. |
-| `openai_health_score_temperature` | `OPENAI_HEALTH_SCORE_TEMPERATURE` | `0.2` | Temperature for models that support it (clamped 0–0.3); omitted automatically for GPT-5 and o-series reasoning models. |
-| `openai_time_estimate_model` | `OPENAI_TIME_ESTIMATE_MODEL` | `gpt-4o-mini` | Time estimate model. |
-| `openai_time_estimate_temperature` | `OPENAI_TIME_ESTIMATE_TEMPERATURE` | `0.2` | Temperature for models that support it (clamped 0–0.3); omitted automatically for GPT-5 and o-series reasoning models. |
-| `openai_recipe_tag_model` | `OPENAI_RECIPE_TAG_MODEL` | `gpt-4o-mini` | Controlled vocabulary tagging. |
-| `openai_recipe_tag_temperature` | `OPENAI_RECIPE_TAG_TEMPERATURE` | `0.2` | Temperature for models that support it; omitted automatically for GPT-5 and o-series reasoning models. |
+| `openai_normalize_model_primary` | `OPENAI_NORMALIZE_MODEL_PRIMARY` | `gpt-6-luna` | Model for `.normalizeRecipeWithLLM`. |
+| `openai_normalize_reasoning_effort` | `OPENAI_NORMALIZE_REASONING_EFFORT` | `medium` | Reasoning effort for URL normalization. Same values as vision extract. |
+| `openai_nutrition_model` | `OPENAI_NUTRITION_MODEL` | `gpt-6-luna` | Nutrition estimation model. |
+| `openai_nutrition_reasoning_effort` | `OPENAI_NUTRITION_REASONING_EFFORT` | `low` | Reasoning effort for nutrition estimates. |
+| `openai_health_score_model` | `OPENAI_HEALTH_SCORE_MODEL` | `gpt-6-luna` | Health score estimation model. |
+| `openai_health_score_reasoning_effort` | `OPENAI_HEALTH_SCORE_REASONING_EFFORT` | `low` | Reasoning effort for health-score estimates. |
+| `openai_time_estimate_model` | `OPENAI_TIME_ESTIMATE_MODEL` | `gpt-6-luna` | Time estimate model. |
+| `openai_time_estimate_reasoning_effort` | `OPENAI_TIME_ESTIMATE_REASONING_EFFORT` | `low` | Reasoning effort for prep/cook time estimates. |
+| `openai_recipe_tag_model` | `OPENAI_RECIPE_TAG_MODEL` | `gpt-6-luna` | Controlled vocabulary tagging. |
+| `openai_recipe_tag_reasoning_effort` | `OPENAI_RECIPE_TAG_REASONING_EFFORT` | `low` | Reasoning effort for tagging. Ignored for non-reasoning models such as `gpt-4o-mini`. |
+| `ai_cup_conversion_model` | `AI_CUP_CONVERSION_MODEL` | `gpt-6-luna` | Cup-to-gram conversion model. |
+| `ai_cup_conversion_reasoning_effort` | `AI_CUP_CONVERSION_REASONING_EFFORT` | `low` | Reasoning effort for cup conversion. |
+
+Non-reasoning models (e.g. `gpt-4o-mini`) still receive a fixed low temperature (`0.2`) and do not send `reasoning_effort`. Live Observatory events include the sampling actually sent as optional `requestConfig` (`reasoningEffort` and/or `temperature`).
 
 Cup conversion, tagging, and the other AI helpers log token usage in `ai_token_usage`; the container mirrors the upstream `logAiTokenUsage` calls. When `ai_observatory_url` and `ai_observatory_api_key` are set, the same calls dual-write fire-and-forget events through `@nikolausstoll/ai-observatory-client` to AI Usage Observatory (`POST /api/v1/events`). Missing values disable Observatory reporting without affecting recipe flows.
 
@@ -68,7 +74,7 @@ Cup conversion, tagging, and the other AI helpers log token usage in `ai_token_u
 | `ai_observatory_url` | `AI_OBSERVATORY_URL` | *(empty)* | Base URL of the Observatory instance (no trailing path). Leave empty to disable dual-write. |
 | `ai_observatory_api_key` | `AI_OBSERVATORY_API_KEY` | *(empty)* | Application API key (`Authorization: Bearer …`). Leave empty to disable dual-write. |
 
-Transport uses the shared [`@nikolausstoll/ai-observatory-client`](https://github.com/NikolausStoll/ai-usage-observatory/tree/main/packages/ai-observatory-client) package (≥ 0.3.0 for subject context + artifact upload); Recipe Library maps each local `usage_kind` to separate Observatory `feature` / `operation`, attaches `applicationVersion` plus `promptId`/`promptVersion` from `backend/src/constants/promptRegistry.js`, sets optional `subjectId` (recipe id) / `subjectLabel` (best-available recipe title — explicit when known, otherwise looked up from `recipes.title`; later events may refine the label), and for vision extract uploads the **same post-resize/crop high-quality WebP bytes** sent to OpenAI via `uploadArtifact`.
+Transport uses the shared [`@nikolausstoll/ai-observatory-client`](https://github.com/NikolausStoll/ai-usage-observatory/tree/main/packages/ai-observatory-client) package (≥ 0.3.0 for subject context + artifact upload); Recipe Library maps each local `usage_kind` to separate Observatory `feature` / `operation`, attaches `applicationVersion` plus `promptId`/`promptVersion` from `backend/src/constants/promptRegistry.js`, optional `requestConfig` (`reasoningEffort` / `temperature` actually sent to OpenAI), sets optional `subjectId` (recipe id) / `subjectLabel` (best-available recipe title — explicit when known, otherwise looked up from `recipes.title`; later events may refine the label), and for vision extract uploads the **same post-resize/crop high-quality WebP bytes** sent to OpenAI via `uploadArtifact`.
 
 ### Historical backfill (admin)
 

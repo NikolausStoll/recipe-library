@@ -1,7 +1,7 @@
 import OpenAI from 'openai'
 import { getDb } from '../db/index.js'
 import { getRecipeById } from './recipeService.js'
-import { buildOpenAiChatTemperature } from '../utils/openaiChatParams.js'
+import { reasoningEffortFromEnv, resolveOpenAiChatParams } from '../utils/openaiChatParams.js'
 import { elapsedMsSince, openaiCallStart } from '../utils/openaiDuration.js'
 import { normalizeOpenAiUsage } from '../utils/openaiUsage.js'
 
@@ -52,7 +52,6 @@ const NUTRITION_JSON_SCHEMA = {
 }
 
 const DEFAULT_MODEL = 'gpt-4o-mini'
-const TEMPERATURE = Math.min(0.3, Math.max(0, Number(process.env.OPENAI_NUTRITION_MODEL_TEMPERATURE) || 0.2))
 
 function buildNutritionPayload(recipe) {
   return {
@@ -88,10 +87,13 @@ export async function estimateRecipeNutrition(id) {
   const client = new OpenAI({ apiKey })
   const model = process.env.OPENAI_NUTRITION_MODEL || DEFAULT_MODEL
 
+  const chat = resolveOpenAiChatParams(model, {
+    reasoningEffort: reasoningEffortFromEnv('OPENAI_NUTRITION_REASONING_EFFORT'),
+  })
   const started = openaiCallStart()
   const response = await client.chat.completions.create({
     model,
-    ...buildOpenAiChatTemperature(model, TEMPERATURE),
+    ...chat.params,
     messages: [
       { role: 'system', content: NUTRITION_PROMPT },
       { role: 'user', content: JSON.stringify(payload) },
@@ -139,5 +141,6 @@ export async function estimateRecipeNutrition(id) {
     tokenUsage: normalizeOpenAiUsage(response.usage),
     notes: Array.isArray(estimation?.notes) ? estimation.notes : [],
     durationMs,
+    requestConfig: chat.requestConfig,
   }
 }

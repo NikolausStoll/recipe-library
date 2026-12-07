@@ -245,6 +245,7 @@ export function resolveObservatorySubject(recipeId, meta = {}) {
  *   durationMs?: number|null,
  *   subjectId?: string|null,
  *   subjectLabel?: string|null,
+ *   requestConfig?: Record<string, unknown>|null,
  * }} params.meta
  */
 export function buildObservatoryEvent({
@@ -285,6 +286,15 @@ export function buildObservatoryEvent({
   if (promptMeta) {
     partial.promptId = promptMeta.promptId;
     partial.promptVersion = String(promptMeta.promptVersion);
+  }
+
+  if (
+    meta.requestConfig != null &&
+    typeof meta.requestConfig === "object" &&
+    !Array.isArray(meta.requestConfig) &&
+    Object.keys(meta.requestConfig).length > 0
+  ) {
+    partial.requestConfig = meta.requestConfig;
   }
 
   if (meta.durationMs != null && Number.isFinite(Number(meta.durationMs))) {
@@ -433,6 +443,7 @@ export async function postObservatoryEvent(event) {
  *   durationMs?: number|null,
  *   subjectId?: string|null,
  *   subjectLabel?: string|null,
+ *   requestConfig?: Record<string, unknown>|null,
  * }} params.meta
  * @param {Array<{
  *   data: import("@nikolausstoll/ai-observatory-client").ArtifactBinary,

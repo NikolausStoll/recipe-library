@@ -3,12 +3,11 @@
  */
 
 import OpenAI from 'openai'
-import { buildOpenAiChatTemperature } from '../utils/openaiChatParams.js'
+import { reasoningEffortFromEnv, resolveOpenAiChatParams } from '../utils/openaiChatParams.js'
 import { elapsedMsSince, openaiCallStart } from '../utils/openaiDuration.js'
 import { normalizeOpenAiUsage } from '../utils/openaiUsage.js'
 
 const DEFAULT_MODEL = process.env.OPENAI_TIME_ESTIMATE_MODEL || 'gpt-4o-mini'
-const TEMPERATURE = Math.min(0.3, Math.max(0, Number(process.env.OPENAI_TIME_ESTIMATE_TEMPERATURE) || 0.2))
 
 /** Observatory bump: PROMPT_REGISTRY.recipe_time_estimate when this prompt changes. */
 const TIME_ESTIMATE_PROMPT = `
@@ -162,10 +161,13 @@ export async function estimateRecipePrepCookTimes(recipe) {
   const client = new OpenAI({ apiKey })
   const model = process.env.OPENAI_TIME_ESTIMATE_MODEL || DEFAULT_MODEL
 
+  const chat = resolveOpenAiChatParams(model, {
+    reasoningEffort: reasoningEffortFromEnv('OPENAI_TIME_ESTIMATE_REASONING_EFFORT'),
+  })
   const started = openaiCallStart()
   const response = await client.chat.completions.create({
     model,
-    ...buildOpenAiChatTemperature(model, TEMPERATURE),
+    ...chat.params,
     messages: [
       { role: 'system', content: TIME_ESTIMATE_PROMPT },
       {
@@ -215,5 +217,6 @@ export async function estimateRecipePrepCookTimes(recipe) {
     model,
     tokenUsage,
     durationMs,
+    requestConfig: chat.requestConfig,
   }
 }

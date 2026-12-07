@@ -2,12 +2,11 @@ import OpenAI from 'openai'
 import { RECIPE_JSON_SCHEMA, parseTranslateToGerman } from './extractRecipeService.js'
 import { formatCategoryListForPrompt } from '../constants/ingredientCategories.js'
 import { buildIngredientParsingPromptBlock } from '../constants/ingredientParsingPrompt.js'
-import { buildOpenAiChatTemperature } from '../utils/openaiChatParams.js'
+import { reasoningEffortFromEnv, resolveOpenAiChatParams } from '../utils/openaiChatParams.js'
 import { elapsedMsSince, openaiCallStart } from '../utils/openaiDuration.js'
 import { normalizeOpenAiUsage } from '../utils/openaiUsage.js'
 
 const DEFAULT_MODEL = 'gpt-5.6-luna'
-const TEMPERATURE = 0
 
 export function getTextExtractionModel() {
   return process.env.OPENAI_TEXT_EXTRACT_MODEL || DEFAULT_MODEL
@@ -45,10 +44,13 @@ export async function extractRecipeFromText(text, options = {}) {
   const translateToGerman = parseTranslateToGerman(options.translateToGerman)
   const model = options.model || getTextExtractionModel()
   const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  const chat = resolveOpenAiChatParams(model, {
+    reasoningEffort: reasoningEffortFromEnv('OPENAI_TEXT_EXTRACT_REASONING_EFFORT', 'medium'),
+  })
   const started = openaiCallStart()
   const response = await client.chat.completions.create({
     model,
-    ...buildOpenAiChatTemperature(model, TEMPERATURE),
+    ...chat.params,
     messages: [
       { role: 'system', content: buildTextExtractionPrompt(translateToGerman) },
       { role: 'user', content: `Pasted recipe text:\n${sourceText}\n\nReturn valid JSON matching the recipe extraction schema exactly.` },
@@ -67,5 +69,6 @@ export async function extractRecipeFromText(text, options = {}) {
     usage: normalizeOpenAiUsage(response.usage) ?? undefined,
     request_json: sourceText,
     durationMs,
+    requestConfig: chat.requestConfig,
   }
 }

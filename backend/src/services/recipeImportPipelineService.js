@@ -58,6 +58,7 @@ export async function awaitRecipeTagging(recipeId) {
         request_json: result.requestPayload != null ? JSON.stringify(result.requestPayload) : null,
         durationMs: result.durationMs,
         subjectLabel: recipe.title,
+        requestConfig: result.requestConfig,
       })
     }
 
@@ -106,6 +107,7 @@ export async function finalizeImportedRecipe(recipeId, structured, options = {})
       request_json: cupResult.attempt.request_json,
       durationMs: cupResult.attempt.durationMs,
       subjectLabel: envelopeTitle,
+      requestConfig: cupResult.attempt.requestConfig,
     })
   }
 

@@ -12,6 +12,7 @@ import {
 import { buildIngredientParsingPromptBlock } from '../constants/ingredientParsingPrompt.js'
 import { reportAiUsageToObservatory } from './aiObservatoryService.js'
 import { elapsedMsSince, openaiCallStart } from '../utils/openaiDuration.js'
+import { reasoningEffortFromEnv, resolveOpenAiChatParams } from '../utils/openaiChatParams.js'
 import { normalizeOpenAiUsage } from '../utils/openaiUsage.js'
 
 /** Observatory bump: PROMPT_REGISTRY.recipe_image_extract when this body (or shared parsing/categories) changes. */
@@ -350,6 +351,7 @@ export const RECIPE_JSON_SCHEMA = {
  *   durationMs: number,
  *   observatoryRequest: { input: object, metadata: object },
  *   modelInputImages: Buffer[],
+ *   requestConfig?: { temperature?: number, reasoningEffort?: string },
  * }>}
  */
 export async function extractRecipeFromImages(imageBuffers, options = {}) {
@@ -360,6 +362,10 @@ export async function extractRecipeFromImages(imageBuffers, options = {}) {
   const systemPrompt = buildImageExtractionPrompt(translateToGerman)
   const userMessage = buildImageExtractionUserMessage(translateToGerman)
   const imageDetail = process.env.OPENAI_EXTRACT_DETAIL || 'high'
+  const model = process.env.OPENAI_EXTRACT_MODEL || 'gpt-4.1-mini'
+  const chat = resolveOpenAiChatParams(model, {
+    reasoningEffort: reasoningEffortFromEnv('OPENAI_EXTRACT_REASONING_EFFORT', 'medium'),
+  })
 
   const client = new OpenAI({ apiKey })
 
@@ -383,13 +389,15 @@ export async function extractRecipeFromImages(imageBuffers, options = {}) {
       imageCount: imageBuffers.length,
       imageDetail,
       imageMimeType: 'image/webp',
-      model: process.env.OPENAI_EXTRACT_MODEL || 'gpt-4.1-mini',
+      model,
+      ...chat.requestConfig,
     },
   }
 
   const started = openaiCallStart()
   const response = await client.chat.completions.create({
-    model: process.env.OPENAI_EXTRACT_MODEL || 'gpt-4.1-mini',
+    model,
+    ...chat.params,
     messages: [
       { role: 'system', content: systemPrompt },
       {
@@ -421,7 +429,14 @@ export async function extractRecipeFromImages(imageBuffers, options = {}) {
 
   const usage = normalizeOpenAiUsage(response.usage) ?? undefined
 
-  return { recipe, usage, durationMs, observatoryRequest, modelInputImages: imageBuffers }
+  return {
+    recipe,
+    usage,
+    durationMs,
+    observatoryRequest,
+    modelInputImages: imageBuffers,
+    requestConfig: chat.requestConfig,
+  }
 }
 
 /**
@@ -429,7 +444,7 @@ export async function extractRecipeFromImages(imageBuffers, options = {}) {
  * @param {number|null|undefined} recipeId
  * @param {{ prompt_tokens?: number, completion_tokens?: number, total_tokens?: number, prompt_tokens_details?: object, completion_tokens_details?: object }|null|undefined} usage
  * @param {unknown} responseJson
- * @param {{ model?: string|null, usage_kind?: string|null, request_json?: string|null, durationMs?: number|null, subjectId?: string|null, subjectLabel?: string|null, observatory_request?: unknown, observatory_artifacts?: Array<{ data: Buffer|Uint8Array, role?: string, label?: string, filename?: string, mimeType?: string, contentType?: string }> }} [meta]
+ * @param {{ model?: string|null, usage_kind?: string|null, request_json?: string|null, durationMs?: number|null, subjectId?: string|null, subjectLabel?: string|null, requestConfig?: Record<string, unknown>|null, observatory_request?: unknown, observatory_artifacts?: Array<{ data: Buffer|Uint8Array, role?: string, label?: string, filename?: string, mimeType?: string, contentType?: string }> }} [meta]
  */
 export function logAiTokenUsage(recipeId, usage, responseJson = null, meta = {}) {
   if (!usage && responseJson == null) return
@@ -507,6 +522,7 @@ export function logAiTokenUsage(recipeId, usage, responseJson = null, meta = {})
       durationMs: meta.durationMs,
       subjectId: meta.subjectId,
       subjectLabel,
+      requestConfig: meta.requestConfig,
     },
     artifacts: Array.isArray(meta.observatory_artifacts) ? meta.observatory_artifacts : [],
   })

@@ -4,7 +4,7 @@
  */
 
 import OpenAI from 'openai'
-import { buildOpenAiChatTemperature } from '../utils/openaiChatParams.js'
+import { reasoningEffortFromEnv, resolveOpenAiChatParams } from '../utils/openaiChatParams.js'
 import { elapsedMsSince, openaiCallStart } from '../utils/openaiDuration.js'
 import { normalizeOpenAiUsage } from '../utils/openaiUsage.js'
 
@@ -12,10 +12,6 @@ const DEFAULT_MODEL =
   process.env.AI_CUP_CONVERSION_MODEL ||
   process.env.OPENAI_NORMALIZE_MODEL_PRIMARY ||
   'gpt-4o-mini'
-const TEMPERATURE = Math.min(
-  0.3,
-  Math.max(0, Number(process.env.AI_CUP_CONVERSION_TEMPERATURE) ?? 0.1),
-)
 const ENABLED =
   process.env.AI_CUP_CONVERSION_ENABLED !== 'false' &&
   process.env.AI_CUP_CONVERSION_ENABLED !== '0'
@@ -211,10 +207,13 @@ async function callCupConversionLLM(requestPayload, model = DEFAULT_MODEL) {
   const client = new OpenAI({ apiKey })
   const request_json = JSON.stringify(requestPayload)
 
+  const chat = resolveOpenAiChatParams(model, {
+    reasoningEffort: reasoningEffortFromEnv('AI_CUP_CONVERSION_REASONING_EFFORT'),
+  })
   const started = openaiCallStart()
   const completion = await client.chat.completions.create({
     model,
-    ...buildOpenAiChatTemperature(model, TEMPERATURE),
+    ...chat.params,
     messages: [
       { role: 'system', content: CUP_CONVERSION_PROMPT },
       {
@@ -239,7 +238,7 @@ async function callCupConversionLLM(requestPayload, model = DEFAULT_MODEL) {
   const response = JSON.parse(content)
   const usage = normalizeOpenAiUsage(completion.usage) ?? undefined
 
-  return { response, usage, model, request_json, durationMs }
+  return { response, usage, model, request_json, durationMs, requestConfig: chat.requestConfig }
 }
 
 /**

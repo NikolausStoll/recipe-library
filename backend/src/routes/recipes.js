@@ -117,6 +117,7 @@ router.post('/:id/estimate-nutrition', async (req, res) => {
       model: estimation.model,
       usage_kind: 'nutrition_estimate',
       durationMs: estimation.durationMs,
+      requestConfig: estimation.requestConfig,
     })
     res.json(estimation)
   } catch (e) {
@@ -142,6 +143,7 @@ router.post('/:id/estimate-health-score', async (req, res) => {
       request_json: result.requestPayload,
       durationMs: result.durationMs,
       subjectLabel: result.requestPayload?.title,
+      requestConfig: result.requestConfig,
     })
     res.json(result)
   } catch (e) {
@@ -157,6 +159,7 @@ router.post('/:id/estimate-health-score', async (req, res) => {
         request_json: requestPayload,
         durationMs: e.durationMs,
         subjectLabel: row?.title,
+        requestConfig: e.requestConfig,
       })
     }
     const msg = e instanceof Error ? e.message : 'Failed to estimate health score'
@@ -207,6 +210,7 @@ router.post('/:id/estimate-times', async (req, res) => {
         request_json: buildTimeEstimateInput(recipe),
         durationMs: estimate.durationMs,
         subjectLabel: recipe.title,
+        requestConfig: estimate.requestConfig,
       })
     }
 
@@ -277,6 +281,7 @@ router.post('/:id/generate-tags', async (req, res) => {
       request_json: result.requestPayload != null ? JSON.stringify(result.requestPayload) : null,
       durationMs: result.durationMs,
       subjectLabel: recipe.title,
+      requestConfig: result.requestConfig,
     })
     const after = recipeService.getRecipeById(id)
     res.json({
@@ -311,6 +316,7 @@ router.post('/estimate-health-score', async (req, res) => {
         request_json: buildHealthScorePayload(recipe),
         durationMs: e.durationMs,
         subjectLabel: recipe.title,
+        requestConfig: e.requestConfig,
       })
     }
     const msg = e instanceof Error ? e.message : 'Failed to estimate health score'
@@ -511,6 +517,7 @@ router.post('/import-from-url', async (req, res) => {
           request_json: a.request_json,
           durationMs: a.durationMs,
           subjectLabel: draftTitle,
+          requestConfig: a.requestConfig,
         })
       }
     }
@@ -553,6 +560,7 @@ router.post('/import-from-text', async (req, res) => {
       request_json: result.request_json,
       durationMs: result.durationMs,
       subjectLabel: extractedTitle || draft.title,
+      requestConfig: result.requestConfig,
     })
     if (result.recipe?.status === 'failed' || !result.recipe?.recipe) {
       const failed = recipeService.markRecipeExtractionFailed(
@@ -914,6 +922,7 @@ router.post('/:id/extract-from-images', (req, res, next) => {
       durationMs,
       observatoryRequest,
       modelInputImages,
+      requestConfig,
     } = await extractRecipeFromImages(buffers, { translateToGerman })
     const visionModel = process.env.OPENAI_EXTRACT_MODEL || 'gpt-4.1-mini'
     if (usage || parsedRecipe) {
@@ -925,6 +934,7 @@ router.post('/:id/extract-from-images', (req, res, next) => {
         usage_kind: 'recipe_image_extract',
         durationMs,
         subjectLabel: extractedTitle || recipe.title,
+        requestConfig,
         observatory_request: observatoryRequest,
         observatory_artifacts: modelInputImages.map((buf, i) => ({
           data: buf,

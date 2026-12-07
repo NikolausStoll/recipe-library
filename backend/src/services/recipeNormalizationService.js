@@ -7,14 +7,13 @@ import OpenAI from 'openai'
 import { RECIPE_JSON_SCHEMA } from './extractRecipeService.js'
 import { formatCategoryListForPrompt } from '../constants/ingredientCategories.js'
 import { buildIngredientParsingPromptBlock } from '../constants/ingredientParsingPrompt.js'
-import { buildOpenAiChatTemperature } from '../utils/openaiChatParams.js'
+import { reasoningEffortFromEnv, resolveOpenAiChatParams } from '../utils/openaiChatParams.js'
 import { elapsedMsSince, openaiCallStart } from '../utils/openaiDuration.js'
 import { normalizeOpenAiUsage } from '../utils/openaiUsage.js'
 // Cup-to-gram conversion moved to cupConversionService (post-normalization stage).
 // TODO: Remove the "Cup conversion:" prompt block below once normalization prompt is updated.
 
 const PRIMARY_MODEL = process.env.OPENAI_NORMALIZE_MODEL_PRIMARY || 'gpt-4o-mini'
-const TEMPERATURE = Math.min(0.3, Math.max(0, Number(process.env.OPENAI_NORMALIZE_TEMPERATURE) || 0.2))
 
 /** User-requested instructions; schema uses `amount` / `amountMax` (not amountMin).
  * Observatory bump: PROMPT_REGISTRY.url_recipe_normalize when this prompt (or shared parsing/categories) changes. */
@@ -212,10 +211,13 @@ async function callLLM(rawRecipe, model) {
       ? `\n\nImportant: The input has ${stepCount} step(s). Return exactly ${stepCount} step(s) in recipe.steps — one translated German step per input step, same order. Do not split or merge steps.`
       : ''
 
+  const chat = resolveOpenAiChatParams(model, {
+    reasoningEffort: reasoningEffortFromEnv('OPENAI_NORMALIZE_REASONING_EFFORT'),
+  })
   const started = openaiCallStart()
   const response = await client.chat.completions.create({
     model,
-    ...buildOpenAiChatTemperature(model, TEMPERATURE),
+    ...chat.params,
     messages: [
       { role: 'system', content: systemPrompt },
       {
@@ -238,7 +240,7 @@ async function callLLM(rawRecipe, model) {
   if (!choice?.message?.content) throw new Error('No content in OpenAI response')
   const recipe = JSON.parse(choice.message.content)
   const usage = normalizeOpenAiUsage(response.usage) ?? undefined
-  return { recipe, usage, request_json: userPayload, durationMs }
+  return { recipe, usage, request_json: userPayload, durationMs, requestConfig: chat.requestConfig }
 }
 
 /**
@@ -399,6 +401,7 @@ export async function normalizeRecipeWithLLM(rawRecipe) {
       model: PRIMARY_MODEL,
       request_json: first.request_json,
       durationMs: first.durationMs,
+      requestConfig: first.requestConfig,
     },
   ]
 
