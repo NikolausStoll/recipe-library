@@ -163,6 +163,22 @@ function resolveCachedInputTokens(usage) {
 }
 
 /**
+ * OpenAI `prompt_tokens_details.cache_write_tokens` (GPT-5.6+ / GPT-6).
+ * Subset of inputTokens — do not add on top of prompt_tokens.
+ * @param {object|null|undefined} usage
+ * @returns {number|null}
+ */
+function resolveCacheWriteTokens(usage) {
+  if (!usage || typeof usage !== "object") return null;
+  if (usage.cacheWriteTokens != null) return Number(usage.cacheWriteTokens);
+  const details = usage.prompt_tokens_details;
+  if (details != null && typeof details === "object" && details.cache_write_tokens != null) {
+    return Number(details.cache_write_tokens);
+  }
+  return null;
+}
+
+/**
  * @param {object|null|undefined} usage
  * @returns {number|null}
  */
@@ -311,6 +327,7 @@ export function buildObservatoryEvent({
       outputTokens: usage.completion_tokens ?? null,
       totalTokens: usage.total_tokens ?? null,
       cachedInputTokens: resolveCachedInputTokens(usage),
+      cacheWriteTokens: resolveCacheWriteTokens(usage),
       reasoningTokens: resolveReasoningTokens(usage),
       rawUsage: /** @type {Record<string, unknown>} */ (usage),
     };

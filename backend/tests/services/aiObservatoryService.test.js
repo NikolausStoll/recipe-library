@@ -104,6 +104,7 @@ describe('aiObservatoryService', () => {
       outputTokens: 5,
       totalTokens: 15,
       cachedInputTokens: null,
+      cacheWriteTokens: null,
       reasoningTokens: null,
       rawUsage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
     })
@@ -245,7 +246,7 @@ describe('aiObservatoryService', () => {
       prompt_tokens: 2006,
       completion_tokens: 300,
       total_tokens: 2306,
-      prompt_tokens_details: { cached_tokens: 1920 },
+      prompt_tokens_details: { cached_tokens: 1920, cache_write_tokens: 1261 },
       completion_tokens_details: { reasoning_tokens: 50 },
     }
     const event = buildObservatoryEvent({
@@ -265,6 +266,7 @@ describe('aiObservatoryService', () => {
       outputTokens: 300,
       totalTokens: 2306,
       cachedInputTokens: 1920,
+      cacheWriteTokens: 1261,
       reasoningTokens: 50,
       rawUsage: openaiUsage,
     })

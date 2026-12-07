@@ -106,7 +106,7 @@ function parseJsonField(value) {
 /**
  * Map one ai_token_usage row → Observatory event (no network).
  * Reuses feature/status/request/response helpers from aiObservatoryService.
- * Does not invent cached/reasoning tokens or durationMs.
+ * Does not invent cached/cache-write/reasoning tokens or durationMs.
  *
  * @param {{
  *   id: number,

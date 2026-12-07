@@ -1,6 +1,7 @@
 /**
  * Normalize OpenAI chat.completions `usage` without dropping detail fields.
- * Preserves prompt_tokens_details / completion_tokens_details (cached + reasoning)
+ * Preserves prompt_tokens_details / completion_tokens_details
+ * (cached reads, cache writes, reasoning)
  * and any other provider fields for Observatory `rawUsage`.
  *
  * @param {object|null|undefined} usage

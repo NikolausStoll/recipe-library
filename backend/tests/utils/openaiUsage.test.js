@@ -8,7 +8,7 @@ describe('normalizeOpenAiUsage', () => {
       prompt_tokens: 2006,
       completion_tokens: 300,
       total_tokens: 2306,
-      prompt_tokens_details: { cached_tokens: 1920 },
+      prompt_tokens_details: { cached_tokens: 1920, cache_write_tokens: 1261 },
       completion_tokens_details: { reasoning_tokens: 50 },
     }
 
@@ -17,7 +17,7 @@ describe('normalizeOpenAiUsage', () => {
       prompt_tokens: 2006,
       completion_tokens: 300,
       total_tokens: 2306,
-      prompt_tokens_details: { cached_tokens: 1920 },
+      prompt_tokens_details: { cached_tokens: 1920, cache_write_tokens: 1261 },
       completion_tokens_details: { reasoning_tokens: 50 },
     })
   })
